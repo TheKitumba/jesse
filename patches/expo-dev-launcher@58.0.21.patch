@@ -1,0 +1,32 @@
+diff --git a/android/src/debug/java/expo/modules/devlauncher/launcher/loaders/DevLauncherAppLoader.kt b/android/src/debug/java/expo/modules/devlauncher/launcher/loaders/DevLauncherAppLoader.kt
+index bf3507442a22668f555b59d44c046d49beec9e23..a41a67b7701f3b7b85322e8035be6192407cf49e 100644
+--- a/android/src/debug/java/expo/modules/devlauncher/launcher/loaders/DevLauncherAppLoader.kt
++++ b/android/src/debug/java/expo/modules/devlauncher/launcher/loaders/DevLauncherAppLoader.kt
+@@ -46,7 +46,12 @@ abstract class DevLauncherAppLoader(
+     return { activity ->
+       onDelegateWillBeCreated(activity)
+ 
+-      require(appHost.currentReactContext == null) { "App react context shouldn't be created before." }
++      // Patched: the app is reopened from Expo CLI (pressing `a`) while the previous React context is
++      // still being torn down. Upstream aborts the whole app here; destroy the stale context instead and
++      // let the new activity load the app as usual.
++      if (appHost.currentReactContext != null) {
++        appHost.destroy("expo-dev-launcher: stale React context before loading the app", null)
++      }
+       appHost.addReactInstanceEventListener(object : ReactInstanceEventListener {
+         override fun onReactContextInitialized(context: ReactContext) {
+           if (reactContextWasInitialized) {
+diff --git a/ios/SwiftUI/Navigation/DevLauncherToolbar.swift b/ios/SwiftUI/Navigation/DevLauncherToolbar.swift
+index 23e857f2f23489abee417c94a90c52288860e9bb..73e1496366e7eb0d46a43c1a0227917b37bb4b78 100644
+--- a/ios/SwiftUI/Navigation/DevLauncherToolbar.swift
++++ b/ios/SwiftUI/Navigation/DevLauncherToolbar.swift
+@@ -16,7 +16,8 @@ extension View {
+ extension ToolbarContent {
+   @ToolbarContentBuilder
+   func verticalBarPreferred() -> some ToolbarContent {
+-#if os(iOS) && compiler(>=6.4)
++// Patched: Xcode 27.0 ships Swift 6.4 but its iOS SDK lacks axisBehavior (iOS 27.1+), so this did not compile.
++#if os(iOS) && compiler(>=6.5)
+     if #available(iOS 27.1, *) {
+       axisBehavior(.verticalPreferred)
+     } else {
