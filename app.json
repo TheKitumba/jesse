@@ -73,6 +73,9 @@
       },
       "expo-navigation-bar": {
         "enforceContrast": false
+      },
+      "eas": {
+        "projectId": "bdd5f062-7217-4c4d-ae75-53797057d45c"
       }
     }
   }
