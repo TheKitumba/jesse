@@ -78,7 +78,8 @@ ao abrir e volta a contar-se quando mudas o aspeto; até lá, aparecem as págin
 a página do livro também diz quantas tem.
 
 **Marcar.** Mantém o dedo numa palavra, arrasta até onde quiseres e escolhe uma de quatro cores. Tocar numa marcação muda
-a cor ou apaga-a. O botão do marcador, nos controlos, junta todas as do livro; tocar numa leva à página. Só nos EPUBs.
+a cor ou apaga-a. O botão do marcador, nos controlos, junta todas as do livro; tocar numa leva à página. Funciona
+igual nos PDFs, com um botão para copiar, desde que tenham texto: num PDF digitalizado (só imagens) não há o que marcar.
 
 **Controlos.** Um toque no meio mostra-os: fechar, os minutos de hoje contra a meta, o índice e o botão **Aa**. Em
 baixo, o nome do capítulo e o livro inteiro numa linha: arrasta o ponto para saltar, com o capítulo à vista enquanto
