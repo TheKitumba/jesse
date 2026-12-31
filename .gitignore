@@ -13,8 +13,8 @@ dist/
 web-build/
 
 # Native (generated with expo prebuild)
-ios/
-android/
+/ios/
+/android/
 .kotlin/
 *.orig.*
 *.jks
@@ -50,3 +50,6 @@ yarn-error.*
 # local builds
 *.apk
 *.aab
+
+# local module builds
+modules/*/android/build/
