@@ -1,0 +1,21 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'ao.jesse'
+version = '1.0.0'
+
+android {
+  namespace "ao.jesse.pdfmarks"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+dependencies {
+  // The versions react-native-pdf brings into the app; it is the one that ships them.
+  compileOnly 'com.github.zacharee:AndroidPdfViewer:4.0.1'
+  compileOnly 'io.legere:pdfiumandroid:1.0.32'
+}
