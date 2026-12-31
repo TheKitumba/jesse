@@ -5,7 +5,11 @@ import { Txt } from "@/components/ui/txt";
 
 export interface PdfHandle {
     goTo: (page: number) => void;
+    clearSelection: () => void;
+    copySelection: () => void;
 }
+
+export const canMarkPdf = false;
 
 /** Reading happens on the phone; the web build only shows the app around it. */
 export const PdfView = forwardRef<PdfHandle, { bg: string }>(function PdfView({ bg }, _ref) {

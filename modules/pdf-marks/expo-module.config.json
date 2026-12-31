@@ -1,0 +1,9 @@
+{
+    "platforms": ["apple", "android"],
+    "apple": {
+        "modules": ["PdfMarksModule"]
+    },
+    "android": {
+        "modules": ["ao.jesse.pdfmarks.PdfMarksModule"]
+    }
+}

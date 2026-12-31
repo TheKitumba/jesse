@@ -8,6 +8,7 @@ export interface ReaderHandle {
     next: () => void;
     prev: () => void;
     goTo: (chapter: number, start: StartAt) => void;
+    clearSelection: () => void;
 }
 
 /** Reading happens on the phone; the web build only shows the app around it. */

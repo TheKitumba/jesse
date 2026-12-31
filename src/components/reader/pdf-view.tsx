@@ -1,11 +1,19 @@
-import React, { forwardRef, useImperativeHandle, useRef } from "react";
+import { type PdfMarksHandle, PdfMarksView } from "@modules/pdf-marks";
+import React, { forwardRef, useImperativeHandle, useMemo, useRef } from "react";
 import { ActivityIndicator, View } from "react-native";
 import Pdf, { type PdfRef, type TableContent } from "react-native-pdf";
 
 import type { TocItem } from "@/books/types";
+import type { Mark, Passage } from "@/engine/marks";
+import { findMarkColor } from "@/theme/reader";
+
+/** Whether text can be selected and highlighted in PDFs on this phone. */
+export const canMarkPdf = PdfMarksView !== null;
 
 export interface PdfHandle {
     goTo: (page: number) => void;
+    clearSelection: () => void;
+    copySelection: () => void;
 }
 
 type PdfViewProps = {
@@ -14,6 +22,10 @@ type PdfViewProps = {
     paged: boolean;
     bg: string;
     ink: string;
+    marks: Mark[];
+    onSelect: (passages: Passage[]) => void;
+    /** A highlight was touched. */
+    onMark: (id: string) => void;
     onLoad: (pages: number, toc: TocItem[]) => void;
     onPage: (page: number, pages: number) => void;
     onTap: () => void;
@@ -28,12 +40,34 @@ function flatten(items: TableContent[] = [], depth = 0): TocItem[] {
 
 /** A PDF drawn by the system (PDFKit on iOS, Pdfium on Android): fast, sharp at any zoom. */
 export const PdfView = forwardRef<PdfHandle, PdfViewProps>(function PdfView(
-    { uri, page, paged, bg, ink, onLoad, onPage, onTap },
+    { uri, page, paged, bg, ink, marks, onSelect, onMark, onLoad, onPage, onTap },
     ref
 ) {
     const pdf = useRef<PdfRef>(null);
-    useImperativeHandle(ref, () => ({ goTo: (to) => pdf.current?.setPage(to) }));
-    return (
+    const layer = useRef<PdfMarksHandle>(null);
+    useImperativeHandle(ref, () => ({
+        goTo: (to) => pdf.current?.setPage(to),
+        clearSelection: () => void layer.current?.clearSelection().catch(() => undefined),
+        copySelection: () => void layer.current?.copySelection().catch(() => undefined),
+    }));
+    const painted = useMemo(
+        () =>
+            marks.map(({ id, chapter, start, end, color }) => ({
+                id,
+                page: chapter,
+                start,
+                end,
+                color: findMarkColor(color).pdf,
+            })),
+        [marks]
+    );
+    const tap = async (_page: number, x: number, y: number) => {
+        const touched = await layer.current?.markAt(x, y).catch(() => null);
+        if (touched) onMark(touched);
+        else onTap();
+    };
+
+    const view = (
         <Pdf
             key={paged ? "paged" : "scroll"}
             ref={pdf}
@@ -56,8 +90,22 @@ export const PdfView = forwardRef<PdfHandle, PdfViewProps>(function PdfView(
             )}
             onLoadComplete={(pages, _path, _size, toc) => onLoad(pages, flatten(toc))}
             onPageChanged={onPage}
-            onPageSingleTap={onTap}
+            onPageSingleTap={tap}
             style={{ flex: 1, backgroundColor: bg }}
         />
+    );
+    if (!PdfMarksView) return view;
+    return (
+        <PdfMarksView
+            ref={layer}
+            uri={uri}
+            style={{ flex: 1 }}
+            marks={painted}
+            onSelect={({ nativeEvent }) =>
+                onSelect(nativeEvent.passages.map(({ page: chapter, ...passage }) => ({ chapter, ...passage })))
+            }
+        >
+            {view}
+        </PdfMarksView>
     );
 });

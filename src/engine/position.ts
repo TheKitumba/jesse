@@ -27,3 +27,21 @@ export function locate(sizes: number[], share: number): { chapter: number; fract
     }
     return { chapter: 0, fraction: 0 };
 }
+
+/** The page of the whole book, once every chapter has been counted. Pages are 1-based; `page` inside the chapter isn't. */
+export function bookPage(
+    counts: Record<number, number> | undefined,
+    chapters: number,
+    chapter: number,
+    page: number
+): { page: number; total: number } | null {
+    if (!counts || !chapters) return null;
+    let before = 0;
+    let total = 0;
+    for (let i = 0; i < chapters; i++) {
+        if (!counts[i]) return null;
+        if (i < chapter) before += counts[i];
+        total += counts[i];
+    }
+    return { page: Math.min(total, before + page + 1), total };
+}

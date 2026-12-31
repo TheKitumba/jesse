@@ -22,6 +22,7 @@ mobile/
 ├── app.json, eas.json, babel/metro/tailwind/postcss, global.css
 ├── assets/books/bem-vindo.epub      # o livro da primeira abertura (scripts/sample-book.mjs)
 ├── docs/
+├── modules/pdf-marks/               # Seleção e marcações nos PDFs (Swift e Kotlin)
 └── src/
     ├── app/                         # Rotas
     ├── components/
@@ -32,7 +33,7 @@ mobile/
     ├── books/                       # Ficheiros: importar, abrir EPUBs, ler OPF/nav/NCX, livro de boas-vindas
     ├── engine/                      # Regras puras: sequência, níveis, folhas, missões, posição, estatísticas
     ├── data/                        # Medalhas, frases do início
-    ├── stores/                      # Zustand + AsyncStorage: biblioteca, leitura, ajustes, aparência; momento (sem guardar)
+    ├── stores/                      # Zustand + AsyncStorage: biblioteca, leitura, marcações, ajustes, aparência; momento (sem guardar)
     ├── hooks/                       # Sessão de leitura, importar, abrir livro, factos das medalhas
     ├── lib/                         # Haptics, logger
     └── theme/                       # colors.js (repetida em global.css), movimento, cores e letras das páginas
@@ -76,8 +77,20 @@ Ecrã (src/app) → Componentes → Hooks / Stores → books (ficheiros) → eng
    `transform` que segue o dedo e assenta com a curva da app. Mudar o aspecto aplica-se no sítio, sem recarregar, e
    mantém a posição.
 4. **Posição**: capítulo + fracção do capítulo. O progresso do livro pesa cada capítulo pelo seu tamanho.
+5. **Contar as páginas**: por baixo da página à vista, uma segunda WebView abre os capítulos um a um, com o mesmo script,
+   só para saber quantas páginas têm. Ficam em `Book.layout`, com uma chave feita de tudo o que muda a paginação
+   (`layoutKey`); se a chave muda, conta-se de novo.
+6. **Marcações** (`engine/marks.ts`, `stores/marks-store.ts`): guardam-se como posições de caracteres no texto do
+   capítulo, por isso não dependem da letra nem das margens. O script pinta-as com `span.jesse-mark`. Marcar por cima de
+   outra junta as duas.
 
 Os PDFs são desenhados pelo sistema (`react-native-pdf`). A capa de um PDF é a primeira página.
+
+A seleção e as marcações nos PDFs são de um módulo nativo nosso, `modules/pdf-marks`, que se põe à volta do
+`react-native-pdf` sem o alterar. No iOS as marcações são anotações do PDFKit, só em memória. No Android o texto é lido
+com o Pdfium por uma segunda via do ficheiro e tudo é pintado por cima da página; as versões em `android/build.gradle`
+têm de ser as que o `react-native-pdf` traz, e `PageGeometry` vive no pacote do visualizador para saber onde estão as
+páginas. `chapter` de uma marcação é, num PDF, o número da página. Mudar o módulo obriga a compilar a app de novo.
 
 No Android, cuidado com três coisas que o iOS deixa passar:
 
