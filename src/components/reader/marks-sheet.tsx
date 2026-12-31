@@ -18,6 +18,13 @@ type MarksSheetProps = {
     onClose: () => void;
 };
 
+/** PDFs keep the line breaks of the page, words split with a hyphen included. */
+const oneLine = (text: string) =>
+    text
+        .replace(/[-\u00AD\u0002\uFFFE]\s*[\r\n]+\s*/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+
 /** Everything highlighted in the book, in reading order. */
 export function MarksSheet({ open, marks, chapterTitle, onPick, onErase, onClose }: MarksSheetProps) {
     return (
@@ -39,7 +46,7 @@ export function MarksSheet({ open, marks, chapterTitle, onPick, onErase, onClose
                                     }}
                                 />
                                 <View className="flex-1">
-                                    <Txt numberOfLines={4}>{mark.text.replace(/\s+/g, " ").trim()}</Txt>
+                                    <Txt numberOfLines={4}>{oneLine(mark.text)}</Txt>
                                     <Txt numberOfLines={1} className="mt-1 text-xs text-mute">
                                         {chapterTitle(mark.chapter)}
                                     </Txt>

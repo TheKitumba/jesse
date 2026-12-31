@@ -7,7 +7,7 @@ import { storage } from "@/stores/hydration";
 interface MarksState {
     /** Highlights by book, in reading order. */
     marks: Record<string, Mark[]>;
-    add: (bookId: string, passage: Passage, color: string) => void;
+    add: (bookId: string, passages: Passage[], color: string) => void;
     paint: (bookId: string, id: string, color: string) => void;
     erase: (bookId: string, id: string) => void;
     /** Everything marked in a book that left the shelf. */
@@ -24,11 +24,14 @@ export const useMarksStore = create<MarksState>()(
                 set((state) => ({ marks: { ...state.marks, [bookId]: next(marksOf(state, bookId)) } }));
             return {
                 marks: {},
-                add: (bookId, passage, color) =>
+                add: (bookId, passages, color) =>
                     change(bookId, (marks) => {
                         const at = Date.now();
-                        const id = `${at.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-                        return addMark(marks, { ...passage, id, color, at });
+                        const newId = () => `${at.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+                        return passages.reduce(
+                            (all, passage) => addMark(all, { ...passage, id: newId(), color, at }),
+                            marks
+                        );
                     }),
                 paint: (bookId, id, color) =>
                     change(bookId, (marks) => marks.map((mark) => (mark.id === id ? { ...mark, color } : mark))),

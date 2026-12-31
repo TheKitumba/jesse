@@ -16,7 +16,7 @@ import { GoalToast } from "@/components/reader/goal-toast";
 import { LookSheet } from "@/components/reader/look-sheet";
 import { MarkBar } from "@/components/reader/mark-bar";
 import { MarksSheet } from "@/components/reader/marks-sheet";
-import { PdfView, type PdfHandle } from "@/components/reader/pdf-view";
+import { canMarkPdf, type PdfHandle, PdfView } from "@/components/reader/pdf-view";
 import { layoutKey, pageStyle } from "@/components/reader/reader-script";
 import { Scrubber } from "@/components/reader/scrubber";
 import { TocSheet } from "@/components/reader/toc-sheet";
@@ -127,7 +127,7 @@ export default function ReaderScreen() {
     const [chrome, setChrome] = useState(false);
     const [sheet, setSheet] = useState<"look" | "toc" | "marks" | null>(null);
     const marks = useMarksStore((state) => marksOf(state, id));
-    const [selected, setSelected] = useState<Passage | null>(null);
+    const [selected, setSelected] = useState<Passage[]>([]);
     const [touchedMark, setTouchedMark] = useState<string | null>(null);
     const [pageReady, setPageReady] = useState(false);
     const { width } = useWindowDimensions();
@@ -231,6 +231,7 @@ export default function ReaderScreen() {
 
     const onPdfPage = (page: number, pages: number) => {
         setHere({ chapter: 0, page, pages });
+        setTouchedMark(null);
         session.page(pad(page));
         move(id, { chapter: 0, fraction: 0, page }, pages ? page / pages : 0);
         if (page === pages) markFinished();
@@ -282,11 +283,24 @@ export default function ReaderScreen() {
     const pageLine = book.kind === "pdf" ? quiet : inBook ? `Página ${quiet}` : "A contar as páginas…";
 
     const mark = marks.find((item) => item.id === touchedMark);
+    const onSelect = (passages: Passage[]) => {
+        setSelected(passages);
+        if (!passages.length) return;
+        session.touch();
+        setTouchedMark(null);
+        setChrome(false);
+    };
+    const onMark = (touched: string) => {
+        session.touch();
+        setChrome(false);
+        setTouchedMark(touched);
+    };
     const pickColor = (color: string) => {
-        if (selected) {
+        if (selected.length) {
             useMarksStore.getState().add(id, selected, color);
             epub.current?.clearSelection();
-            setSelected(null);
+            pdf.current?.clearSelection();
+            setSelected([]);
         } else if (mark) {
             useMarksStore.getState().paint(id, mark.id, color);
             setTouchedMark(null);
@@ -308,16 +322,8 @@ export default function ReaderScreen() {
                         marks={marks}
                         toCount={toCount}
                         onCount={(chapter, pages) => countChapter(id, layout, chapter, pages)}
-                        onSelect={(passage) => {
-                            setSelected(passage);
-                            if (!passage) return;
-                            setTouchedMark(null);
-                            setChrome(false);
-                        }}
-                        onMark={(touched) => {
-                            setChrome(false);
-                            setTouchedMark(touched);
-                        }}
+                        onSelect={(passage) => onSelect(passage ? [passage] : [])}
+                        onMark={onMark}
                         onPage={onEpubPage}
                         onTap={() => (touchedMark ? setTouchedMark(null) : setChrome((now) => !now))}
                         onTouch={session.touch}
@@ -332,6 +338,9 @@ export default function ReaderScreen() {
                             paged={pdfPaged}
                             bg={theme.bg}
                             ink={theme.ink}
+                            marks={marks}
+                            onSelect={onSelect}
+                            onMark={onMark}
                             onLoad={(pages, toc) => {
                                 setPages(id, pages);
                                 setPdfToc(toc);
@@ -340,7 +349,10 @@ export default function ReaderScreen() {
                             onPage={onPdfPage}
                             onTap={() => {
                                 session.touch();
-                                setChrome((now) => !now);
+                                // The tap that lets go of a selection or a highlight does only that.
+                                if (selected.length) pdf.current?.clearSelection();
+                                else if (touchedMark) setTouchedMark(null);
+                                else setChrome((now) => !now);
                             }}
                         />
                     </View>
@@ -380,7 +392,7 @@ export default function ReaderScreen() {
                     <View className="flex-1 items-center">
                         <GoalPill theme={theme} />
                     </View>
-                    {book.kind === "epub" ? (
+                    {book.kind === "epub" || canMarkPdf ? (
                         <ChromeButton
                             icon={HighlighterIcon}
                             label="Marcações"
@@ -455,14 +467,15 @@ export default function ReaderScreen() {
                 </View>
             ) : null}
 
-            {selected || mark ? (
+            {selected.length || mark ? (
                 <MarkBar
                     theme={theme}
                     bottom={insets.bottom + 34}
-                    current={selected ? undefined : mark?.color}
+                    current={selected.length ? undefined : mark?.color}
                     onPick={pickColor}
+                    onCopy={selected.length && book.kind === "pdf" ? () => pdf.current?.copySelection() : undefined}
                     onErase={
-                        !selected && mark
+                        !selected.length && mark
                             ? () => {
                                   useMarksStore.getState().erase(id, mark.id);
                                   setTouchedMark(null);
@@ -475,12 +488,13 @@ export default function ReaderScreen() {
             <MarksSheet
                 open={sheet === "marks"}
                 marks={marks}
-                chapterTitle={chapterName}
+                chapterTitle={(chapter) => (book.kind === "pdf" ? `Página ${chapter}` : chapterName(chapter))}
                 onPick={(picked) => {
                     jumpedAt.current = Date.now();
                     setSheet(null);
                     setChrome(false);
-                    epub.current?.goTo(picked.chapter, { at: "offset", value: picked.start });
+                    if (book.kind === "pdf") pdf.current?.goTo(picked.chapter);
+                    else epub.current?.goTo(picked.chapter, { at: "offset", value: picked.start });
                 }}
                 onErase={(picked) => useMarksStore.getState().erase(id, picked.id)}
                 onClose={() => setSheet(null)}

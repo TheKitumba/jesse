@@ -1,5 +1,6 @@
-/** A stretch of a chapter's text. Counted in characters, so it holds whatever the letter size or the margins. */
+/** A stretch of the text of a chapter (EPUB) or a page (PDF). Counted in characters, so it holds whatever the letter size or the margins. */
 export interface Passage {
+    /** Spine index (EPUB) or 1-based page (PDF), as in the table of contents. */
     chapter: number;
     start: number;
     end: number;

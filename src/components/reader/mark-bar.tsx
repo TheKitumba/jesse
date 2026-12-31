@@ -3,7 +3,7 @@ import { View } from "react-native";
 import Animated, { FadeInDown, FadeOut } from "react-native-reanimated";
 
 import { Icon } from "@/components/icon/icon";
-import { Delete02Icon } from "@/components/icon/icons";
+import { Copy01Icon, Delete02Icon } from "@/components/icon/icons";
 import { Tap } from "@/components/ui/tap";
 import { duration, easing } from "@/theme/motion";
 import { MARK_COLORS, type PageTheme } from "@/theme/reader";
@@ -15,10 +15,12 @@ type MarkBarProps = {
     current?: string;
     onPick: (color: string) => void;
     onErase?: () => void;
+    /** For PDFs; in an EPUB the system's own menu copies. */
+    onCopy?: () => void;
 };
 
 /** The highlighter colours, for the selected text or for a mark that was touched. */
-export function MarkBar({ theme, bottom, current, onPick, onErase }: MarkBarProps) {
+export function MarkBar({ theme, bottom, current, onPick, onErase, onCopy }: MarkBarProps) {
     return (
         <Animated.View
             pointerEvents="box-none"
@@ -53,6 +55,15 @@ export function MarkBar({ theme, bottom, current, onPick, onErase }: MarkBarProp
                         />
                     </Tap>
                 ))}
+                {onCopy ? (
+                    <Tap
+                        accessibilityLabel="Copiar o texto"
+                        onPress={onCopy}
+                        className="h-11 w-11 items-center justify-center"
+                    >
+                        <Icon icon={Copy01Icon} size={20} color={theme.dark ? "#FFFFFF" : "#1C1C1E"} />
+                    </Tap>
+                ) : null}
                 {onErase ? (
                     <Tap
                         accessibilityLabel="Apagar a marcação"
