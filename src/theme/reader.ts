@@ -131,3 +131,22 @@ export const MARGINS = [
     { value: 30, name: "Normais" },
     { value: 46, name: "Largas" },
 ];
+
+export interface MarkColor {
+    id: string;
+    name: string;
+    /** On buttons and lists. */
+    solid: string;
+    /** Behind the text: see-through, so the ink stays readable on any page colour. */
+    light: string;
+    dark: string;
+}
+
+export const MARK_COLORS: MarkColor[] = [
+    { id: "amarelo", name: "Amarelo", solid: "#FFD60A", light: "rgba(255,214,10,0.45)", dark: "rgba(255,214,10,0.34)" },
+    { id: "verde", name: "Verde", solid: "#5CD67B", light: "rgba(92,214,123,0.42)", dark: "rgba(92,214,123,0.34)" },
+    { id: "azul", name: "Azul", solid: "#5AB8FF", light: "rgba(90,184,255,0.40)", dark: "rgba(90,184,255,0.36)" },
+    { id: "rosa", name: "Rosa", solid: "#FF7EB0", light: "rgba(255,126,176,0.40)", dark: "rgba(255,126,176,0.36)" },
+];
+
+export const findMarkColor = (id: string) => MARK_COLORS.find((color) => color.id === id) ?? MARK_COLORS[0];

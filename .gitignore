@@ -46,3 +46,7 @@ yarn-error.*
 
 # agent worktrees
 .claude/
+
+# local builds
+*.apk
+*.aab

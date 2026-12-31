@@ -32,7 +32,7 @@ mobile/
     ├── books/                       # Ficheiros: importar, abrir EPUBs, ler OPF/nav/NCX, livro de boas-vindas
     ├── engine/                      # Regras puras: sequência, níveis, folhas, missões, posição, estatísticas
     ├── data/                        # Medalhas, frases do início
-    ├── stores/                      # Zustand + AsyncStorage: biblioteca, leitura, ajustes, aparência; momento (sem guardar)
+    ├── stores/                      # Zustand + AsyncStorage: biblioteca, leitura, marcações, ajustes, aparência; momento (sem guardar)
     ├── hooks/                       # Sessão de leitura, importar, abrir livro, factos das medalhas
     ├── lib/                         # Haptics, logger
     └── theme/                       # colors.js (repetida em global.css), movimento, cores e letras das páginas
@@ -76,6 +76,12 @@ Ecrã (src/app) → Componentes → Hooks / Stores → books (ficheiros) → eng
    `transform` que segue o dedo e assenta com a curva da app. Mudar o aspecto aplica-se no sítio, sem recarregar, e
    mantém a posição.
 4. **Posição**: capítulo + fracção do capítulo. O progresso do livro pesa cada capítulo pelo seu tamanho.
+5. **Contar as páginas**: por baixo da página à vista, uma segunda WebView abre os capítulos um a um, com o mesmo script,
+   só para saber quantas páginas têm. Ficam em `Book.layout`, com uma chave feita de tudo o que muda a paginação
+   (`layoutKey`); se a chave muda, conta-se de novo.
+6. **Marcações** (`engine/marks.ts`, `stores/marks-store.ts`): guardam-se como posições de caracteres no texto do
+   capítulo, por isso não dependem da letra nem das margens. O script pinta-as com `span.jesse-mark`. Marcar por cima de
+   outra junta as duas.
 
 Os PDFs são desenhados pelo sistema (`react-native-pdf`). A capa de um PDF é a primeira página.
 

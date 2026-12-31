@@ -11,6 +11,7 @@ export { default as Clock01Icon } from "@hugeicons/core-free-icons/dist/esm/Cloc
 export { default as Delete02Icon } from "@hugeicons/core-free-icons/dist/esm/Delete02Icon";
 export { default as FileImportIcon } from "@hugeicons/core-free-icons/dist/esm/FileImportIcon";
 export { default as Fire02Icon } from "@hugeicons/core-free-icons/dist/esm/Fire02Icon";
+export { default as HighlighterIcon } from "@hugeicons/core-free-icons/dist/esm/HighlighterIcon";
 export { default as Home07Icon } from "@hugeicons/core-free-icons/dist/esm/Home07Icon";
 export { default as InformationCircleIcon } from "@hugeicons/core-free-icons/dist/esm/InformationCircleIcon";
 export { default as Leaf01Icon } from "@hugeicons/core-free-icons/dist/esm/Leaf01Icon";

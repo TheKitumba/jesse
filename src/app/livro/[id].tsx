@@ -15,6 +15,7 @@ import { duration, percent, plural } from "@/engine/format";
 import { useBack } from "@/hooks/use-back";
 import { useOpenBook, type ViewRef } from "@/hooks/use-open-book";
 import { useLibraryStore } from "@/stores/library-store";
+import { useMarksStore } from "@/stores/marks-store";
 import { useReadingStore } from "@/stores/reading-store";
 import { duration as ms, easing } from "@/theme/motion";
 
@@ -59,9 +60,7 @@ export default function BookScreen() {
                 <View className="mt-4 flex-row gap-2">
                     <Chip label={book.kind.toUpperCase()} />
                     {book.finishedAt ? <Chip icon={Tick02Icon} tone="ok" label="Lido" /> : null}
-                    {book.kind === "pdf" && book.pages ? (
-                        <Chip label={plural(book.pages, "página", "páginas")} />
-                    ) : null}
+                    {book.pages ? <Chip label={plural(book.pages, "página", "páginas")} /> : null}
                 </View>
             </View>
 
@@ -120,7 +119,7 @@ export default function BookScreen() {
 
             <Sheet open={removing} title="Tirar da estante?" onClose={() => setRemoving(false)}>
                 <Txt className="mb-5 text-sub">
-                    O ficheiro sai do telefone. O tempo que leste e as conquistas ficam.
+                    O ficheiro sai do telefone. As marcações também se apagam. O tempo que leste e as conquistas ficam.
                 </Txt>
                 <Button
                     kind="bad"
@@ -129,7 +128,10 @@ export default function BookScreen() {
                         setRemoving(false);
                         back();
                         // After the screen has gone, so it never draws a missing book.
-                        setTimeout(() => remove(book.id), 400);
+                        setTimeout(() => {
+                            remove(book.id);
+                            useMarksStore.getState().forget(book.id);
+                        }, 400);
                         router.navigate("/biblioteca");
                     }}
                 />

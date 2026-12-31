@@ -73,7 +73,12 @@ pesquisa sem acentos.
 o livro fecha-se e volta ao sítio de onde saiu.
 
 **Virar.** A página segue o dedo e assenta sozinha; também se vira com um toque nas margens. No fundo, discretos,
-ficam as páginas que faltam no capítulo e a percentagem do livro.
+ficam a página e o total do livro («8 de 17») e a percentagem. O total de um EPUB depende da letra e do ecrã: conta-se
+ao abrir e volta a contar-se quando mudas o aspeto; até lá, aparecem as páginas que faltam no capítulo. Depois de aberto,
+a página do livro também diz quantas tem.
+
+**Marcar.** Mantém o dedo numa palavra, arrasta até onde quiseres e escolhe uma de quatro cores. Tocar numa marcação muda
+a cor ou apaga-a. O botão do marcador, nos controlos, junta todas as do livro; tocar numa leva à página. Só nos EPUBs.
 
 **Controlos.** Um toque no meio mostra-os: fechar, os minutos de hoje contra a meta, o índice e o botão **Aa**. Em
 baixo, o nome do capítulo e o livro inteiro numa linha: arrasta o ponto para saltar, com o capítulo à vista enquanto

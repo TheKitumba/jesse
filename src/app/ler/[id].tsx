@@ -2,31 +2,35 @@ import { useKeepAwake } from "expo-keep-awake";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, View } from "react-native";
+import { BackHandler, useWindowDimensions, View } from "react-native";
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import Svg, { Circle } from "react-native-svg";
 import { initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { TocItem } from "@/books/types";
 import { Icon, type IconSource } from "@/components/icon/icon";
-import { Cancel01Icon, LeftToRightListBulletIcon, TextFontIcon } from "@/components/icon/icons";
+import { Cancel01Icon, HighlighterIcon, LeftToRightListBulletIcon, TextFontIcon } from "@/components/icon/icons";
 import { BookOpening } from "@/components/reader/book-opening";
 import { EpubView, type ReaderHandle } from "@/components/reader/epub-view";
 import { GoalToast } from "@/components/reader/goal-toast";
 import { LookSheet } from "@/components/reader/look-sheet";
+import { MarkBar } from "@/components/reader/mark-bar";
+import { MarksSheet } from "@/components/reader/marks-sheet";
 import { PdfView, type PdfHandle } from "@/components/reader/pdf-view";
-import { pageStyle } from "@/components/reader/reader-script";
+import { layoutKey, pageStyle } from "@/components/reader/reader-script";
 import { Scrubber } from "@/components/reader/scrubber";
 import { TocSheet } from "@/components/reader/toc-sheet";
 import { Confetti } from "@/components/ui/confetti";
 import { Tap } from "@/components/ui/tap";
 import { Txt } from "@/components/ui/txt";
 import { percent } from "@/engine/format";
-import { bookProgress, locate } from "@/engine/position";
+import type { Passage } from "@/engine/marks";
+import { bookPage, bookProgress, locate } from "@/engine/position";
 import { useBookUri } from "@/hooks/use-book-uri";
 import { useReadingSession } from "@/hooks/use-reading-session";
 import { useToday } from "@/hooks/use-today";
 import { useLibraryStore } from "@/stores/library-store";
+import { marksOf, useMarksStore } from "@/stores/marks-store";
 import { useMomentStore } from "@/stores/moment-store";
 import { todayOf, useReadingStore } from "@/stores/reading-store";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -90,7 +94,7 @@ function GoalPill({ theme }: { theme: PageTheme }) {
                     transform="rotate(-90 11 11)"
                 />
             </Svg>
-            <Txt className="font-semibold text-sm" style={{ color: theme.ink }}>
+            <Txt numberOfLines={1} className="font-semibold text-sm" style={{ color: theme.ink }}>
                 {today.goalMet ? `${minutes} min ✓` : `${minutes}/${goal} min`}
             </Txt>
         </View>
@@ -106,7 +110,7 @@ export default function ReaderScreen() {
     const first = initialWindowMetrics?.insets;
     const insets = { top: Math.max(live.top, first?.top ?? 0), bottom: Math.max(live.bottom, first?.bottom ?? 0) };
     const book = useLibraryStore((state) => state.books[id]);
-    const { move, setPages, finish } = useLibraryStore.getState();
+    const { move, setPages, countChapter, finish } = useLibraryStore.getState();
     const look = useSettingsStore((state) => state.look);
     const pdfPaged = useSettingsStore((state) => state.pdfPaged);
     const streak = useReadingStore((state) => state.streak.count);
@@ -121,7 +125,12 @@ export default function ReaderScreen() {
     const epub = useRef<ReaderHandle>(null);
     const pdf = useRef<PdfHandle>(null);
     const [chrome, setChrome] = useState(false);
-    const [sheet, setSheet] = useState<"look" | "toc" | null>(null);
+    const [sheet, setSheet] = useState<"look" | "toc" | "marks" | null>(null);
+    const marks = useMarksStore((state) => marksOf(state, id));
+    const [selected, setSelected] = useState<Passage | null>(null);
+    const [touchedMark, setTouchedMark] = useState<string | null>(null);
+    const [pageReady, setPageReady] = useState(false);
+    const { width } = useWindowDimensions();
     const [here, setHere] = useState({ chapter: book?.position.chapter ?? 0, page: 0, pages: 1 });
     const [pdfToc, setPdfToc] = useState<TocItem[]>([]);
     const [justFinished, setJustFinished] = useState(false);
@@ -135,6 +144,13 @@ export default function ReaderScreen() {
         [theme, look, insets.top, insets.bottom]
     );
     const sizes = useMemo(() => book?.spine?.map((item) => item.size) ?? [], [book?.spine]);
+
+    const layout = layoutKey(style, width);
+    const counts = book?.layout?.key === layout ? book.layout.counts : undefined;
+    const inBook = bookPage(counts, sizes.length, here.chapter, here.page);
+    // One chapter at a time, and not while the look is still being chosen: each change would start over.
+    const uncounted = sizes.findIndex((_, chapter) => !counts?.[chapter]);
+    const toCount = pageReady && !animation && sheet !== "look" && uncounted >= 0 ? uncounted : null;
 
     const shown = useSharedValue(0);
     useEffect(() => {
@@ -201,6 +217,9 @@ export default function ReaderScreen() {
 
     const onEpubPage = (chapter: number, page: number, pages: number) => {
         setHere({ chapter, page, pages });
+        setPageReady(true);
+        setTouchedMark(null);
+        countChapter(id, layout, chapter, pages);
         session.page(`${pad(chapter)}-${pad(page)}`);
         move(
             id,
@@ -229,10 +248,13 @@ export default function ReaderScreen() {
             undefined
         );
 
+    const chapterName = (chapter: number) => chapterTitle(chapter) ?? `Capítulo ${chapter + 1}`;
+
     const seekLabel = (share: number) => {
         if (book.kind === "pdf") return `Página ${Math.max(1, Math.round(share * here.pages))} de ${here.pages}`;
-        const { chapter } = locate(sizes, share);
-        return chapterTitle(chapter) ?? `Capítulo ${chapter + 1}`;
+        const { chapter, fraction } = locate(sizes, share);
+        const at = bookPage(counts, sizes.length, chapter, Math.round(fraction * ((counts?.[chapter] ?? 1) - 1)));
+        return at ? `${chapterName(chapter)} · ${at.page}` : chapterName(chapter);
     };
     const seek = (share: number) => {
         jumpedAt.current = Date.now();
@@ -249,14 +271,27 @@ export default function ReaderScreen() {
     };
 
     const leftInChapter = Math.max(0, here.pages - here.page - 1);
+    const left =
+        leftInChapter === 0
+            ? "Última página do capítulo"
+            : leftInChapter === 1
+              ? "Falta 1 página no capítulo"
+              : `Faltam ${leftInChapter} páginas no capítulo`;
     const quiet =
-        book.kind === "pdf"
-            ? `${here.page} de ${here.pages}`
-            : leftInChapter === 0
-              ? "Última página do capítulo"
-              : leftInChapter === 1
-                ? "Falta 1 página no capítulo"
-                : `Faltam ${leftInChapter} páginas no capítulo`;
+        book.kind === "pdf" ? `${here.page} de ${here.pages}` : inBook ? `${inBook.page} de ${inBook.total}` : left;
+    const pageLine = book.kind === "pdf" ? quiet : inBook ? `Página ${quiet}` : "A contar as páginas…";
+
+    const mark = marks.find((item) => item.id === touchedMark);
+    const pickColor = (color: string) => {
+        if (selected) {
+            useMarksStore.getState().add(id, selected, color);
+            epub.current?.clearSelection();
+            setSelected(null);
+        } else if (mark) {
+            useMarksStore.getState().paint(id, mark.id, color);
+            setTouchedMark(null);
+        }
+    };
 
     return (
         <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -270,8 +305,21 @@ export default function ReaderScreen() {
                         chapter={book.position.chapter}
                         fraction={book.position.fraction}
                         style={style}
+                        marks={marks}
+                        toCount={toCount}
+                        onCount={(chapter, pages) => countChapter(id, layout, chapter, pages)}
+                        onSelect={(passage) => {
+                            setSelected(passage);
+                            if (!passage) return;
+                            setTouchedMark(null);
+                            setChrome(false);
+                        }}
+                        onMark={(touched) => {
+                            setChrome(false);
+                            setTouchedMark(touched);
+                        }}
                         onPage={onEpubPage}
-                        onTap={() => setChrome((now) => !now)}
+                        onTap={() => (touchedMark ? setTouchedMark(null) : setChrome((now) => !now))}
                         onTouch={session.touch}
                         onEnd={() => (finishedNow.current ? close() : markFinished())}
                     />
@@ -332,6 +380,14 @@ export default function ReaderScreen() {
                     <View className="flex-1 items-center">
                         <GoalPill theme={theme} />
                     </View>
+                    {book.kind === "epub" ? (
+                        <ChromeButton
+                            icon={HighlighterIcon}
+                            label="Marcações"
+                            theme={theme}
+                            onPress={() => setSheet("marks")}
+                        />
+                    ) : null}
                     <ChromeButton
                         icon={LeftToRightListBulletIcon}
                         label="Índice"
@@ -372,7 +428,7 @@ export default function ReaderScreen() {
                     <Scrubber value={progress} ink={theme.ink} track={theme.bg} label={seekLabel} onSeek={seek} />
                     <View className="flex-row justify-between">
                         <Txt className="text-xs" style={{ color: theme.sub }}>
-                            {quiet}
+                            {pageLine}
                         </Txt>
                         <Txt className="text-xs" style={{ color: theme.sub }}>
                             {percent(progress)} lido
@@ -399,6 +455,36 @@ export default function ReaderScreen() {
                 </View>
             ) : null}
 
+            {selected || mark ? (
+                <MarkBar
+                    theme={theme}
+                    bottom={insets.bottom + 34}
+                    current={selected ? undefined : mark?.color}
+                    onPick={pickColor}
+                    onErase={
+                        !selected && mark
+                            ? () => {
+                                  useMarksStore.getState().erase(id, mark.id);
+                                  setTouchedMark(null);
+                              }
+                            : undefined
+                    }
+                />
+            ) : null}
+
+            <MarksSheet
+                open={sheet === "marks"}
+                marks={marks}
+                chapterTitle={chapterName}
+                onPick={(picked) => {
+                    jumpedAt.current = Date.now();
+                    setSheet(null);
+                    setChrome(false);
+                    epub.current?.goTo(picked.chapter, { at: "offset", value: picked.start });
+                }}
+                onErase={(picked) => useMarksStore.getState().erase(id, picked.id)}
+                onClose={() => setSheet(null)}
+            />
             <LookSheet open={sheet === "look"} kind={book.kind} onClose={() => setSheet(null)} />
             <TocSheet
                 open={sheet === "toc"}
